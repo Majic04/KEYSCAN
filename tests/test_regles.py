@@ -86,11 +86,15 @@ check("sans document illisible : absent", result(res, "chimie")["decision"] == "
 
 # --- 4. mot-clé à l'intérieur d'un mot plus long (« pour » dans « pourquoi »)
 def words(ws, source="texte", gap=0.01):
-    out, x = [], 0.05
+    """Des mots sur une ligne ; « / » passe à la ligne suivante."""
+    out, x, y = [], 0.05, .1
     for wi, w in enumerate(ws):
+        if w == "/":
+            x, y = 0.05, y + .03
+            continue
         wd = 0.012 * len(w)
         for r, n in word_parts(w):
-            out.append({"t": w, "r": r, "n": n, "c": 95.0, "p": 1, "s": source, "k": 0, "w": wi, "b": [x, .1, x + wd, .12]})
+            out.append({"t": w, "r": r, "n": n, "c": 95.0, "p": 1, "s": source, "k": 0, "w": wi, "b": [x, y, x + wd, y + .02]})
         x += wd + gap
     return out
 
@@ -101,13 +105,14 @@ def decision(ws, kw, source="texte", gap=0.01):
 
 for ws, kw, want, label in [
     (["pourquoi"], "pour", "absent", "« pourquoi » ne contient pas le mot « pour »"),
-    (["pour-", "quoi"], "pour", "absent", "« pour- / quoi » coupé en fin de ligne"),
+    (["pour-", "/", "quoi"], "pour", "absent", "« pour- / quoi » coupé en fin de ligne"),
     (["pour\u00adquoi"], "pour", "absent", "trait d'union conditionnel invisible"),
     (["merci", "pour", "tout"], "pour", "present", "« pour » seul reste présent"),
     (["l'apprentissage"], "apprentissage", "present", "élision : « l'apprentissage »"),
     (["d\u2019ingénieur"], "ingénieur", "present", "élision : « d'ingénieur »"),
     (["Master-Recherche"], "Master", "a_verifier", "mot composé : à vérifier"),
-    (["apprentis-", "sage", "automatique"], "apprentissage automatique", "present", "césure dans le mot-clé lui-même"),
+    (["apprentis-", "/", "sage", "automatique"], "apprentissage automatique", "present", "césure dans le mot-clé lui-même"),
+    (["M13", "INFO-", "PROJET", "ET"], "projet", "present", "« INFO - PROJET » lu « INFO- PROJET » sur la même ligne : pas une césure"),
 ]:
     got = decision(ws, kw)
     check(label, got == want, got)
@@ -273,6 +278,12 @@ for label, path in (("PDF avec texte", releve_pdf), ("scan", releve_png)):
     places = sorted(in_table(o["box"], tables) for o in find_keyword(reading["tokens"], "date"))
     check(f"tableau ({label}) : un seul tableau trouvé, pas l'encadré", len(tables) == 1, str(tables))
     check(f"tableau ({label}) : « date » lu 3 fois, 1 fois dans le tableau", places == [False, False, True], str(places))
+    # filtre « Seulement dans les tableaux » : la décision ne compte que l'occurrence du tableau
+    in_tab = [o for o in find_keyword(reading["tokens"], "date") if in_table(o["box"], tables)]
+    in_tab_soutenance = [o for o in find_keyword(reading["tokens"], "soutenance") if in_table(o["box"], tables)]
+    check(f"filtre tableaux ({label}) : « date » présent, « soutenance » (hors tableau) absent",
+          evaluate("date", in_tab, 95, reading["pages"])[1] == "present"
+          and evaluate("soutenance", in_tab_soutenance, 95, reading["pages"], prudent=False)[1] == "absent", "")
 
 print(f"\n{len(failures)} échec(s)" if failures else "\nTous les tests de règles sont passés.")
 sys.exit(1 if failures else 0)

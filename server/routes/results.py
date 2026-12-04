@@ -36,13 +36,14 @@ def cell_detail(dossier_id, keyword_id):
 def export_csv():
     """
     Le tableau des fréquences, pour Excel (séparateur « ; » du français) :
-        une ligne par document, une colonne par mot-clé,
-        dans chaque case : combien de fois le mot a été lu dans ce document.
+        une ligne par document, deux colonnes par mot-clé :
+        « robotique »            combien de fois le mot a été lu dans ce document (en tout) ;
+        « robotique (tableau) »  dont combien de fois dans un tableau.
     Les lignes sont rangées par profil, puis par dossier, puis par document :
-        Profil          Dossier        Document     État   robotique  Python ...
-        Franck Plestan  Dupont Alice   cv.pdf       Lu     2          1
-        Franck Plestan  Dupont Alice   lettre.pdf   Lu     0          0
-        Franck Plestan  Martin Paul    cv.pdf       Lu     1
+        Profil          Dossier        Document     État   date  date (tableau)  Python  Python (tableau) ...
+        Franck Plestan  Dupont Alice   releve.pdf   Lu     3     1               0       0
+        Franck Plestan  Dupont Alice   cv.pdf       Lu     1     0               2       0
+        Franck Plestan  Martin Paul    cv.pdf       Lu     1     0
     Case vide : le mot n'est pas recherché dans ce dossier, ou le document n'a pas été lu.
     ?ids=1,2,3 : seulement ces dossiers du profil ouvert ; sinon les dossiers de toute l'équipe.
     """
@@ -67,7 +68,8 @@ def export_csv():
 
     buffer = io.StringIO()
     writer = csv.writer(buffer, delimiter=";")
-    writer.writerow(["Profil", "Dossier", "Document", "État"] + [columns[key] for key in keys])
+    writer.writerow(["Profil", "Dossier", "Document", "État"]
+                    + [name for key in keys for name in (columns[key], f"{columns[key]} (tableau)")])
     for dossier in dossiers:                      # déjà dans l'ordre des profils
         counts = _count_per_document(dossier)
         searched = {keyword["term"].lower() for keyword in dossier["keywords"]}
@@ -75,20 +77,22 @@ def export_csv():
             state = _state(document)
             read = state == "Lu"
             row = [dossier["owner"], dossier["name"], document["filename"], state]
-            row += [counts.get((document["id"], key), 0) if read and key in searched else "" for key in keys]
+            for key in keys:
+                row += counts.get((document["id"], key), (0, 0)) if read and key in searched else ("", "")
             writer.writerow(row)
     data = ("\ufeff" + buffer.getvalue()).encode("utf-8")          # le « BOM » : Excel reconnaît l'UTF-8 (accents)
     return send_file(io.BytesIO(data), mimetype="text/csv", as_attachment=True,
                      download_name=f"keyscan_frequences_{datetime.now():%Y%m%d_%H%M}.csv")
 
 
-def _count_per_document(dossier: dict) -> dict[tuple[int, str], int]:
-    """{(document, mot-clé en minuscules): nombre de fois où le mot a été lu dans ce document}"""
-    counts: dict[tuple[int, str], int] = {}
+def _count_per_document(dossier: dict) -> dict[tuple[int, str], tuple[int, int]]:
+    """{(document, mot-clé en minuscules): (nombre de fois où le mot a été lu dans ce document, dont dans un tableau)}"""
+    counts: dict[tuple[int, str], tuple[int, int]] = {}
     for cell in dossier["cells"].values():
         for occurrence in cell["occurrences"]:
             key = (occurrence["doc_id"], cell["term"].lower())
-            counts[key] = counts.get(key, 0) + 1
+            total, table = counts.get(key, (0, 0))
+            counts[key] = (total + 1, table + bool(occurrence["table"]))
     return counts
 
 

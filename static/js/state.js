@@ -4,6 +4,9 @@
    Après chaque changement, load() redemande les résultats puis render() redessine ce qui a changé. */
 let state = {keywords:[], dossiers:[], settings:{}};
 let currentOp = store.get("ks_op", null);
+let tablesOnly = store.get("ks_tables_only", false);      // filtre « Seulement dans les tableaux » (vue du dossier, preuve)
+// la case telle que le filtre la montre : avec le filtre, la décision ne compte que les mots lus dans un tableau
+const view = c => tablesOnly && c && c.tables ? {...c, ...c.tables} : c;
 let pollTimer = null, lastPage = null, lastDossier = null, railFilter = "";
 
 function route(){
@@ -114,10 +117,10 @@ function renderChrome(r){
 
 /* ================================================================ résumé d'un dossier
    summary(d) compte les décisions d'un dossier ; tally(d) dessine la petite bande colorée (une case par mot-clé). */
-function summary(d){
+function summary(d, filtered = false){
   const ready = d.documents.some(x => x.status === "ok");
   const c = {present:0, a_verifier:0, absent:0, absent_douteux:0};
-  if(ready) d.keywords.forEach(k => { const x = d.cells[k.id]; if(x) c[x.decision]++; });
+  if(ready) d.keywords.forEach(k => { const x = filtered ? view(d.cells[k.id]) : d.cells[k.id]; if(x) c[x.decision]++; });
   return {ready, c, total:d.keywords.length};
 }
 function tally(d){

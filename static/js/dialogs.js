@@ -129,14 +129,18 @@ async function addDossierKeywords(text){
 /* preuve d'un mot-clé : volet à droite */
 async function showEvidence(did, kid, docId){
   const d = state.dossiers.find(x => x.id === did), k = d.keywords.find(x => x.id === kid);
-  const c = await api(`/api/dossiers/${did}/keyword/${kid}`);
+  let c = await api(`/api/dossiers/${did}/keyword/${kid}`);
+  // filtre « Seulement dans les tableaux » : la décision et les occurrences des tableaux seulement
+  const filtered = tablesOnly, everything = c.occurrences;
+  if(filtered) c = {...view(c), occurrences: c.occurrences.filter(o => o.table)};
   const s = state.settings, found = c.count > 0;
-  const why = {
+  let why = {
     present: `Lu tel quel dans les documents. Présent à partir de ${s.present_thr} %.`,
     a_verifier: "Un mot proche a été lu, ou la lecture est incertaine. Regardez l'image pour trancher.",
     absent_douteux: c.count ? "" : "Rien n'a été trouvé, mais la lecture d'un document est incertaine (scan difficile, page lue en partie, document illisible ou mot très court).",
     absent: `Rien n'a été trouvé, et les documents sont bien lus (qualité ${Math.round(c.reliability)} %).`,
   }[c.decision];
+  if(filtered && c.decision === "absent") why = "Pas lu dans un tableau.";
   const src = o => o.source === "ocr" ? "lu sur l'image" : "texte du PDF";
   const card = o => `<div class="occ">
       <p class="meta"><b>${esc(o.filename)}</b>, page ${o.page}, ${src(o)}, ${Math.round(o.score * 100)} %${o.table ? ` <span class="in-table">dans un tableau</span>` : ""}</p>
@@ -147,16 +151,23 @@ async function showEvidence(did, kid, docId){
       ${o.certain === false ? `<p class="read">Lu : « ${esc(o.text)} », proche de « ${esc(k.term)} » sans être identique.</p>` : ""}</div>`;
   // les occurrences lues dans un tableau d'abord (« Date » dans un tableau compte plus qu'en bas de page)
   c.occurrences.sort((a, b) => (b.table ? 1 : 0) - (a.table ? 1 : 0));
-  const tableLine = list => { const n = list.filter(o => o.table).length;
+  // une seule ligne sur les tableaux ; scope = toutes les occurrences concernées (dossier, ou ce document), filtre compris
+  const tableLine = (list, scope) => { const n = list.filter(o => o.table).length;
+    const violet = n ? " Cadre violet sur les images." : "";
+    if(filtered){
+      const hidden = scope.filter(o => !o.table).length;
+      return `<p class="ev-filter"><span class="in-table">tableaux seulement</span> ${n ? `Lu ${n} fois dans un tableau` : "Pas lu dans un tableau"}${
+        hidden ? ` · ${plural(hidden, "occurrence")} hors tableau masquée${hidden > 1 ? "s" : ""}.` : "."}${violet}</p>`;
+    }
     const said = n === list.length ? (n > 1 ? `Lu ${n} fois, toutes dans un tableau` : "Lu 1 fois, dans un tableau")
       : `Lu ${list.length} fois, dont ${n} dans un tableau`;
-    return n ? `<p class="ev-table"><span class="in-table">tableau</span> ${said}</p>` : ""; };
+    return n ? `<p class="ev-table"><span class="in-table">tableau</span> ${said}.${violet}</p>` : ""; };
   const dossierVerdict = `<span class="big">${found ? Math.round(c.score) : 0} %</span><span class="dec">${LONG[c.decision]}</span>`;
 
   // ouvert depuis le dossier : le verdict du dossier, toutes les occurrences
   if(!docId){
     openModal(`${closeX}<h3 class="ev-term"><span class="hl ${HL[c.decision] || ""}">${esc(k.term)}</span></h3><p class="msub">${esc(d.name)}</p>
-      <div class="ev-top">${dossierVerdict}</div>${why ? `<p class="ev-why">${why}</p>` : ""}${tableLine(c.occurrences)}
+      <div class="ev-top">${dossierVerdict}</div>${why ? `<p class="ev-why">${why}</p>` : ""}${tableLine(c.occurrences, everything)}
       ${c.occurrences.map(card).join("")}`, "sheet");
     return;
   }
@@ -177,7 +188,7 @@ async function showEvidence(did, kid, docId){
   openModal(`${closeX}<h3 class="ev-term"><span class="hl ${HL[docDecision] || ""}">${esc(k.term)}</span></h3>
     <p class="msub">${esc(x ? x.filename : "")}, dossier ${esc(d.name)}</p>
     <div class="ev-top"><span class="big">${Math.round(docScore)} %</span><span class="dec">${LONG[docDecision]} <small>dans ce document</small></span></div>
-    <p class="ev-why">${docWhy}</p>${tableLine(mine)}
+    <p class="ev-why">${docWhy}</p>${tableLine(mine, everything.filter(o => o.doc_id === docId))}
     <p class="ev-dossier">Dans tout le dossier : <span class="hl ${HL[c.decision] || ""}">${LONG[c.decision]}</span>, ${found ? Math.round(c.score) : 0} %${
       c.decision !== docDecision ? (others.length ? `, d'après ${plural(new Set(others.map(o => o.doc_id)).size, "autre document")}.` : ".") : "."}</p>
     ${mine.map(card).join("")}

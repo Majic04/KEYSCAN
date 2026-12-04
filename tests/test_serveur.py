@@ -178,6 +178,7 @@ lines = list(csv.reader(io.StringIO(franck.get("/export.csv").data.decode("utf-8
 head, rows = lines[0], lines[1:]
 check("export : colonnes Profil, Dossier, Document, État puis les mots-clés", head[:4] == ["Profil", "Dossier", "Document", "État"]
       and sorted(head[4:], key=str.lower) == head[4:] and "robotique" in head and "Matlab" in head, str(head))
+check("export : après chaque mot-clé, sa colonne « (tableau) »", all(head[i + 1] == f"{head[i]} (tableau)" for i in range(4, len(head), 2)), str(head))
 check("export : une ligne par document", len(rows) == sum(len(d["documents"]) for who in (franck, mohamed)
                                                        for d in who.get("/api/results").get_json()["dossiers"]), str(len(rows)))
 check("export : rangé par profil puis par dossier", [r[0] for r in rows] == sorted((r[0] for r in rows), key=["Franck Plestan", "Mohamed Hamida"].index)
@@ -185,7 +186,11 @@ check("export : rangé par profil puis par dossier", [r[0] for r in rows] == sor
 col = {name: i for i, name in enumerate(head)}
 projet = next(r for r in rows if r[2] == "projet.pdf")
 check("export : fréquence d'un mot dans un document", projet[col["robotique"]] == "3" and projet[col["Kalman"]] == "1", str(projet))
-check("export : case vide si le mot n'est pas recherché dans ce dossier", projet[col["Matlab"]] == "", str(projet))
+check("export : dont 0 fois dans un tableau (pas de tableau dans ce document)", projet[col["robotique (tableau)"]] == "0", str(projet))
+check("export : case vide si le mot n'est pas recherché dans ce dossier", projet[col["Matlab"]] == "" and projet[col["Matlab (tableau)"]] == "", str(projet))
+from server.routes.results import _count_per_document  # noqa: E402
+fake = {"cells": {1: {"term": "Date", "occurrences": [{"doc_id": 7, "table": t} for t in (True, False, False)]}}}
+check("export : fréquence totale et fréquence dans un tableau", _count_per_document(fake) == {(7, "date"): (3, 1)}, str(_count_per_document(fake)))
 zola_row = rows[-1]
 check("export : dossier d'un autre profil", zola_row[col["robotique"]] == "3" and zola_row[col["Matlab"]] == "0" and zola_row[col["Kalman"]] == "", str(zola_row))
 waiting_row = next(r for r in rows if r[2] == "b.pdf")

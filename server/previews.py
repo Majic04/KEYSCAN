@@ -1,6 +1,6 @@
 """
 L'image d'une page, avec les occurrences surlignées : vert = sûr, jaune = à vérifier
-(les mêmes couleurs que les surligneurs de l'interface).
+(les mêmes couleurs que les surligneurs de l'interface) ; cadre violet épais = lu dans un tableau.
 
 La page est tournée et redressée exactement comme pendant la lecture, pour que les cadres tombent juste.
 On peut aussi zoomer sur une zone (« crop ») pour montrer précisément où est le mot, avec sa ligne et ses voisines.
@@ -19,12 +19,15 @@ except ImportError:                   # anciennes versions
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from engine.extract import IMAGE_EXTENSIONS
+from engine.tables import in_table
+from engine.text import normalize
 
 from .analysis import occurrences
 from .results import is_sure
 
 SURE_COLORS = ((90, 210, 150, 95), (20, 110, 70, 255))       # (remplissage, bord) : vert
 CHECK_COLORS = ((255, 214, 40, 110), (150, 110, 0, 255))     # jaune
+TABLE_EDGE = (124, 77, 255, 255)                             # bord violet : le mot est dans un tableau
 LABEL_TEXT_COLOR = (28, 43, 63)
 MEMORY_SIZE = 120
 
@@ -51,7 +54,7 @@ def page_png(document: dict, page: int, terms: list[str], present_threshold: flo
     if not crop and max(image.size) > 1600:
         image.thumbnail((1600, 1600))
     if terms and document["status"] == "ok":
-        _highlight(image, document["id"], page, terms, present_threshold)
+        _highlight(image, document["id"], page, terms, present_threshold, info.get("tables", []))
     if crop:
         image = _zoom(image, crop)
     elif trim:
@@ -84,7 +87,8 @@ def _straightened_page(path: str, page: int, rotation: int, skew: float, sharp: 
     return image
 
 
-def _highlight(image: Image.Image, document_id: int, page: int, terms: list[str], present_threshold: float):
+def _highlight(image: Image.Image, document_id: int, page: int, terms: list[str], present_threshold: float,
+               tables: list | None = None):
     draw = ImageDraw.Draw(image, "RGBA")
     width, height = image.size
     line_width = max(2, max(3, width // 500) - 1)
@@ -92,15 +96,20 @@ def _highlight(image: Image.Image, document_id: int, page: int, terms: list[str]
         font = ImageFont.load_default(size=max(14, width // 70))
     except TypeError:                                 # Pillow < 10.1
         font = ImageFont.load_default()
+    found = {term: [o for o in occurrences(document_id, term) if o["page"] == page] for term in terms}
+    several = sum(1 for term in terms if found[term]) > 1      # plusieurs mots-clés différents sur cette page
     for term in terms:
-        for occurrence in occurrences(document_id, term):
-            if occurrence["page"] != page:
-                continue
+        for occurrence in found[term]:
             x0, y0, x1, y1 = occurrence["box"]
             box = [x0 * width - 4, y0 * height - 3, x1 * width + 4, y1 * height + 3]
             fill, edge = SURE_COLORS if is_sure(occurrence, present_threshold) else CHECK_COLORS
-            draw.rectangle(box, fill=fill, outline=edge, width=line_width)
-            if len(terms) > 1:                        # vue d'ensemble : le nom du mot-clé au-dessus du cadre
+            if in_table(occurrence["box"], tables):
+                draw.rectangle(box, fill=fill, outline=TABLE_EDGE, width=line_width * 2)
+            else:
+                draw.rectangle(box, fill=fill, outline=edge, width=line_width)
+            # vue d'ensemble : le nom du mot-clé au-dessus du cadre, seulement s'il n'est pas évident, c.-à-d.
+            # plusieurs mots-clés sur la page ET un mot lu différent du mot-clé (« Onduteur » pour « onduleur »)
+            if several and normalize(occurrence.get("text", "")) != normalize(term):
                 label_height = (font.size + 6) if hasattr(font, "size") else 16
                 top = box[1] - label_height - 2 if box[1] - label_height - 2 > 0 else box[3] + 2
                 draw.rectangle([box[0], top, box[0] + draw.textlength(term, font=font) + 12, top + label_height],

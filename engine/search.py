@@ -173,15 +173,21 @@ def _ends_with_line_break_hyphen(token: dict) -> bool:
     return word.endswith(tuple(HYPHENS)) and word.strip(HYPHENS + " ") == token["r"]
 
 
+def _same_line(left: dict, right: dict) -> bool:
+    """Deux mots sur la même ligne de la page (positions connues et qui se recouvrent en hauteur) ?"""
+    if not left.get("b") or not right.get("b"):
+        return False
+    _, l_top, _, l_bottom = left["b"]
+    _, r_top, _, r_bottom = right["b"]
+    return min(l_bottom, r_bottom) - max(l_top, r_top) >= 0.5 * min(l_bottom - l_top, r_bottom - r_top)
+
+
 def _glued(left: dict, right: dict) -> bool:
     """Deux mots lus séparément mais collés sur la page : même ligne, presque pas d'espace entre eux."""
-    l_left, l_top, l_right, l_bottom = left["b"]
-    r_left, r_top, r_right, r_bottom = right["b"]
-    if left["b"] == right["b"]:
+    l_left, _, l_right, _ = left["b"]
+    r_left = right["b"][0]
+    if left["b"] == right["b"] or not _same_line(left, right):
         return False
-    vertical_overlap = min(l_bottom, r_bottom) - max(l_top, r_top)
-    if vertical_overlap < 0.5 * min(l_bottom - l_top, r_bottom - r_top):
-        return False                                          # pas sur la même ligne
     letter_width = (l_right - l_left) / max(1, len(left["t"].strip()))
     return 0 <= r_left - l_right < 0.25 * letter_width
 
@@ -203,8 +209,8 @@ def _surroundings(stream: list[dict], separators: list, start: int, end: int) ->
                 verdict = "composé"
             else:
                 return "dedans"
-        elif _ends_with_line_break_hyphen(before):
-            return "dedans"
+        elif _ends_with_line_break_hyphen(before) and not _same_line(before, stream[start]):
+            return "dedans"                                  # « pro- » en fin de ligne, « jet » à la ligne suivante
         elif _glued(before, stream[start]):
             return "dedans"
     if end < len(stream):
@@ -214,7 +220,7 @@ def _surroundings(stream: list[dict], separators: list, start: int, end: int) ->
                 verdict = "composé"
             else:
                 return "dedans"
-        elif _ends_with_line_break_hyphen(last):
+        elif _ends_with_line_break_hyphen(last) and not _same_line(last, after):
             return "dedans"
         elif _glued(last, after):
             return "dedans"

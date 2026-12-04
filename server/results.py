@@ -125,18 +125,30 @@ def _cell(term: str, read_documents: list[dict], quality: float, pages: list[dic
     found = [{**occurrence, "doc_id": document["id"], "filename": document["filename"],
               "table": in_table(occurrence.get("box"), _tables(document, occurrence["page"]))}
              for document in read_documents for occurrence in occurrences(document["id"], term)]
-    score, decision = evaluate(term, found, quality, pages, limits["present_thr"], limits["review_thr"],
-                               limits["min_quality"], unread=unread, prudent=limits["absence"] == "prudent")
+    judge = lambda found: evaluate(term, found, quality, pages, limits["present_thr"], limits["review_thr"],  # noqa: E731
+                                   limits["min_quality"], unread=unread, prudent=limits["absence"] == "prudent")
+    score, decision = judge(found)
+    in_tables = [o for o in found if o["table"]]
+    table_score, table_decision = judge(in_tables)
     return {
         "term": term, "score": score, "decision": decision,
         # fiabilité : le score si le mot est trouvé, la qualité de lecture s'il ne l'est pas
         "reliability": score if decision in (PRESENT, TO_CHECK) else round(quality, 1),
         "count": len(found),
-        "in_tables": sum(o["table"] for o in found),          # dont lues dans un tableau
+        "in_tables": len(in_tables),                           # dont lues dans un tableau
+        # le filtre « Seulement dans les tableaux » : la même décision, en ne comptant que les tableaux
+        "tables": {"score": table_score, "decision": table_decision, "count": len(in_tables),
+                   "reliability": table_score if table_decision in (PRESENT, TO_CHECK) else round(quality, 1),
+                   "where": _where(in_tables)},
         "occurrences": found,
         # où le mot a été lu (fichier, page), sans doublon
-        "where": [{"file": file, "page": page} for file, page in dict.fromkeys((o["filename"], o["page"]) for o in found)],
+        "where": _where(found),
     }
+
+
+def _where(found: list[dict]) -> list[dict]:
+    """Où le mot a été lu (fichier, page), sans doublon."""
+    return [{"file": file, "page": page} for file, page in dict.fromkeys((o["filename"], o["page"]) for o in found)]
 
 
 def is_sure(occurrence: dict, present_threshold: float) -> bool:

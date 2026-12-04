@@ -546,3 +546,14 @@ button.mk:active{transform:scale(.9)}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+/* 1.21 : filtre « Seulement dans les tableaux », mots lus dans un tableau */
+.kw.has-table{box-shadow:inset 0 0 0 1.5px rgba(123,92,255,.55)}
+.tfilter{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin:6px 0 2px}
+.tfilter small{color:var(--ink-3);font-size:13px}
+.tswitch{display:inline-flex;align-items:center;gap:9px;padding:6px 12px 6px 6px;border-radius:999px;background:var(--card-2);color:var(--ink-2);font-size:14px;font-weight:600}
+.tswitch i{position:relative;width:34px;height:20px;border-radius:999px;background:#3a4766;transition:background .2s}
+.tswitch i::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .2s var(--spring)}
+.tswitch[aria-checked="true"]{background:var(--violet-soft);color:var(--violet-2)}
+.tswitch[aria-checked="true"] i{background:var(--violet)}
+.tswitch[aria-checked="true"] i::after{transform:translateX(14px)}
+.ev-filter{margin:10px 0 0;color:var(--ink-2);font-size:14px}

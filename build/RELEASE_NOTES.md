@@ -1,4 +1,15 @@
-## Nouveautés de la version 1.20
+## Nouveautés de la version 1.21
+
+- **Filtre « Seulement dans les tableaux »** dans un dossier : un interrupteur au-dessus des mots-clés. Quand il est activé, seuls les mots lus dans un tableau comptent. Un mot lu uniquement en bas de page passe dans « Absents ».
+  - Dans la preuve d'un mot-clé, seules les occurrences dans un tableau sont montrées, avec le nombre d'occurrences hors tableau masquées.
+  - Le choix est retenu d'une ouverture à l'autre.
+- **Une couleur pour les tableaux** : sur les images de page, un mot lu dans un tableau a un **cadre violet**, plus épais. Le fond reste vert (sûr) ou jaune (à vérifier). Les tuiles des mots-clés lus dans un tableau ont aussi un liseré violet.
+- **Export CSV** : chaque mot-clé a maintenant deux colonnes. « date » donne le nombre total de fois où le mot a été lu, et « date (tableau) » donne combien de ces fois sont dans un tableau. La fréquence hors tableau s'obtient par différence.
+- **Aperçu d'un document plus lisible** : le petit nom du mot-clé au-dessus d'un cadre ne s'affiche plus que s'il est utile, c'est-à-dire quand la page contient plusieurs mots-clés différents **et** que le mot lu n'est pas exactement le mot-clé (par exemple « Onduteur » lu pour « onduleur »). Avant, il apparaissait partout et cachait la ligne du dessus.
+- **Correction : un mot précédé d'un tiret était parfois ignoré.** Sur un relevé, « INFO - PROJET » lu « INFO- PROJET » : le tiret était pris pour une coupure de fin de ligne (« pro- / jet »), et « PROJET » n'était pas compté. Une coupure n'est maintenant reconnue que si la suite est bien à la ligne suivante.
+- Les documents ne sont pas relus (le moteur de lecture ne change pas) : seule la recherche des mots est corrigée.
+
+## Version 1.20
 
 - **Savoir si un mot-clé est dans un tableau.** KeyScan repère maintenant les tableaux de chaque page et indique, pour chaque endroit où un mot-clé est lu, s'il se trouve dans un tableau. Exemple : « date » dans la colonne d'un relevé de notes, plutôt qu'en bas de page.
   - Rien à régler : tapez le mot-clé comme d'habitude.

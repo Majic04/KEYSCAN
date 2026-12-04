@@ -210,6 +210,7 @@ document.addEventListener("click", async e => {
       toast(`Dossier confié à ${ds.to}`); await load(false); return go("#/dossiers");
     }
     case "export": return exportCsv();
+    case "tables-only": tablesOnly = !tablesOnly; store.set("ks_tables_only", tablesOnly); return render(false, true);
     case "absence-absent": case "absence-prudent": {
       state.settings.absence = ds.action.slice(8); render(false, true);      // le choix s'affiche tout de suite
       saveSettings({}); return flushSettings();

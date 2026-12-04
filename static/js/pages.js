@@ -53,7 +53,7 @@ PAGES.dossier = r => {
   const d = state.dossiers.find(x => x.id === r.id);
   if(!d) return `<div class="welcome"><h1>Dossier introuvable</h1><p>Il a été supprimé ou confié à une autre personne.</p>
     <a class="btn" href="#/dossiers">Retour aux dossiers</a></div>`;
-  const q = prog(d), nDocs = d.documents.length, {ready, c} = summary(d);
+  const q = prog(d), nDocs = d.documents.length, {ready, c} = summary(d, true);
   const count = (dec, label, n) => `<div class="count-box ${HL[dec] || "no"}${n ? "" : " zero"}"><b>${n}</b><span>${label}</span>
     <i class="bar" style="--f:${d.keywords.length ? n / d.keywords.length : 0}"></i></div>`;
   const head = `<div class="dhead">
@@ -83,21 +83,26 @@ function kwList(d){
   const K = d.keywords;
   if(!K.length) return `<p class="note">Aucun mot-clé n'est recherché dans ce dossier. <button class="textlink" data-action="edit-kw" data-id="${d.id}">Choisir les mots-clés</button></p>`;
   if(!d.documents.some(x => x.status === "ok")) return `<p class="note">${d.pending ? "Les résultats apparaîtront dès que les documents seront lus." : "Aucun document n'a pu être lu."}</p>`;
-  const cells = K.map(k => ({k, c:d.cells[k.id]})).filter(x => x.c);
+  const cells = K.map(k => ({k, c:view(d.cells[k.id])})).filter(x => x.c);
   const where = c => { const f = {}; (c.where || []).forEach(w => (f[w.file] = f[w.file] || []).push(w.page)); return Object.entries(f).map(([n, p]) => `${n}, p. ${p.join(", ")}`).join(" ; "); };
   let n = 0;
   // une tuile par mot-clé trouvé : le mot surligné en grand, son score, où il est
   const tiles = list => `<div class="tiles">${list.sort((a, b) => b.c.score - a.c.score).map(({k, c}) => `
-    <button class="kw ${HL[c.decision]}" data-kw="${k.id}" data-dossier="${d.id}">
+    <button class="kw ${HL[c.decision]}${c.in_tables ? " has-table" : ""}" data-kw="${k.id}" data-dossier="${d.id}">
       <span class="term"><span class="hl ${HL[c.decision]}" style="--n:${n++}">${esc(k.term)}</span></span>
       <span class="score">${Math.round(c.score)}<small> %</small></span>
-      <span class="where">${esc(where(c)) || plural(c.count, "occurrence")}${c.in_tables ? ` · ${c.in_tables} dans un tableau` : ""}</span></button>`).join("")}</div>`;
+      <span class="where">${esc(where(c)) || plural(c.count, "occurrence")}${c.in_tables && !tablesOnly ? ` · ${c.in_tables} dans un tableau` : ""}</span></button>`).join("")}</div>`;
   const by = dec => cells.filter(x => x.c.decision === dec);
   const title = (dec, label, L, hint) => `<h2 class="sec ${HL[dec] || "no"}">${label}<small>${L.length}${hint ? ` · ${hint}` : ""}</small></h2>`;
   const words = (L, cls) => `<div class="absents">${L.map(({k}) => `<button data-kw="${k.id}" data-dossier="${d.id}"><span class="${cls}">${esc(k.term)}</span></button>`).join("")}</div>`;
   const rev = by("a_verifier"), ok = by("present"), doubt = by("absent_douteux"), absent = by("absent");
   const doubtFound = doubt.filter(x => x.c.count), doubtNone = doubt.filter(x => !x.c.count);
-  return (rev.length ? title("a_verifier", "À vérifier", rev, "un mot proche a été lu, regardez la preuve") + tiles(rev) : "")
+  const nTables = cells.filter(x => x.c.in_tables).length;
+  const filter = `<div class="tfilter"><button class="tswitch" data-action="tables-only" role="switch" aria-checked="${tablesOnly}">
+      <i></i>Seulement dans les tableaux</button><small>${tablesOnly
+        ? "Les mots lus hors d'un tableau ne comptent pas."
+        : nTables ? `${plural(nTables, "mot-clé")} lu${nTables > 1 ? "s" : ""} dans un tableau, <span class="in-table">cadre violet</span> sur la page` : "Aucun mot-clé lu dans un tableau"}</small></div>`;
+  return filter + (rev.length ? title("a_verifier", "À vérifier", rev, "un mot proche a été lu, regardez la preuve") + tiles(rev) : "")
     + (ok.length ? title("present", "Présents", ok) + tiles(ok) : "")
     + (doubt.length ? title("absent_douteux", "Absence incertaine", doubt, "rien de sûr n'a été lu") + (doubtFound.length ? tiles(doubtFound) : "") + (doubtNone.length ? words(doubtNone, "hl doubt") : "") : "")
     + (absent.length ? title("absent", "Absents", absent) + words(absent, "") : "");
