@@ -7,6 +7,7 @@
 - **Maximum par mot-clé** dans Réglages → Score pondéré (10 par défaut, propre à chaque profil). Un mot-clé compte **min(poids × nombre de fois lu, maximum)** : avec un maximum de 10, un mot de poids 2 lu 5 fois atteint le maximum.
 - **Export CSV** : pour chaque mot-clé, une nouvelle colonne « mot (pondéré) » donne son score dans le document. Une colonne « Score pondéré » (après « État ») fait la somme pour le document.
 - Les décisions (Présent, À vérifier…) ne changent pas, et les documents ne sont pas relus.
+- La bibliothèque de lecture (LiteParse) est figée sur la version validée (2.22.0) : sa version 2.26 lisait les pages à tableau autrement (mots comptés en double).
 
 ## Version 1.21
 
