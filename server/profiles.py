@@ -20,7 +20,7 @@ import time
 from flask import abort, g, session
 
 from .database import connect, create_tables, delete_setting, read_setting, write_setting
-from .migrations import DEFAULT_TEAM, DEFAULT_THRESHOLDS, DEFAULT_WEIGHT_MAX
+from .migrations import DEFAULT_TEAM, DEFAULT_THRESHOLDS
 
 IDLE_MINUTES = 30
 
@@ -43,18 +43,13 @@ ABSENCE_MODES = ("absent", "prudent")
 
 
 def thresholds(person: str | None) -> dict:
-    """
-    Les réglages de décision d'une personne : {"present_thr", "review_thr", "min_quality", "absence",
-    "weight_max"} (weight_max : plafond du score pondéré d'un mot-clé dans un document).
-    """
-    values = {**DEFAULT_THRESHOLDS, "absence": "absent", "weight_max": DEFAULT_WEIGHT_MAX}
+    """Les réglages de décision d'une personne : {"present_thr", "review_thr", "min_quality", "absence"}."""
+    values = {**DEFAULT_THRESHOLDS, "absence": "absent"}
     if person:
         saved = read_setting(f"profile:{person}", {})
         values.update({key: value for key, value in saved.items() if key in DEFAULT_THRESHOLDS})
         if saved.get("absence") in ABSENCE_MODES:
             values["absence"] = saved["absence"]
-        if saved.get("weight_max"):
-            values["weight_max"] = saved["weight_max"]
     return values
 
 
@@ -73,8 +68,7 @@ def save_thresholds(person: str, values: dict, db=None):
             current[key] = max(0.0, min(100.0, float(value)))
         elif key == "absence" and value in ABSENCE_MODES:
             current[key] = value
-        elif key == "weight_max":
-            current[key] = max(1, min(10000, int(float(value))))
+
     write_setting(f"profile:{person}", current, db)
 
 

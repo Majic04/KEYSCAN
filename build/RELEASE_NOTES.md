@@ -1,4 +1,12 @@
-## Nouveautés de la version 1.22
+## Nouveautés de la version 1.23
+
+- **Un maximum pour chaque mot-clé** (au lieu d'un seul maximum commun dans Réglages). À côté de chaque mot, un champ « max » (10 par défaut) : un mot compte **min(poids × nombre de fois lu, son maximum)** dans l'export.
+  - Dans la liste par défaut comme dans les mots-clés d'un dossier ; le maximum est recopié avec la liste par défaut.
+  - À la saisie : « robotique*3/12 » donne le poids 3 et le maximum 12 (« robotique*3 » garde le maximum 10).
+  - La tuile d'un mot dont le poids ou le maximum a changé affiche « ×3 · max 12 ».
+- La section « Score pondéré » de Réglages disparaît. Les mots déjà enregistrés prennent le maximum 10.
+
+## Version 1.22
 
 - **Poids des mots-clés** : chaque mot-clé a un poids, **1 par défaut**, qui dit son importance.
   - On l'augmente avec **− ×1 +** à côté du mot, dans la liste par défaut comme dans les mots-clés d'un dossier.

@@ -103,8 +103,8 @@ async function saveOps(ops, pin){
 let saveT = null, pending = null;
 function saveSettings(patch){
   Object.assign(state.settings, patch);
-  const {present_thr, review_thr, min_quality, absence, weight_max} = state.settings;
-  pending = {owner: currentOp, present_thr, review_thr, min_quality, absence, weight_max};   // le profil est fixé au moment du réglage
+  const {present_thr, review_thr, min_quality, absence} = state.settings;
+  pending = {owner: currentOp, present_thr, review_thr, min_quality, absence};   // le profil est fixé au moment du réglage
   clearTimeout(saveT); saveT = setTimeout(flushSettings, 450);
 }
 async function flushSettings(){
@@ -262,11 +262,14 @@ document.addEventListener("submit", async e => {
     go(`#/dossier/${r.id}`);
   }
 });
-/* maximum du score pondéré (Réglages) : enregistré quand on quitte le champ ou qu'on change la valeur */
-document.addEventListener("change", e => {
-  if(e.target.id !== "sWeightMax") return;
-  const v = Math.max(1, Math.min(10000, parseInt(e.target.value) || 10));
-  e.target.value = v; saveSettings({weight_max: v});
+/* maximum d'un mot-clé : enregistré quand on change la valeur */
+document.addEventListener("change", async e => {
+  const kid = e.target.dataset && e.target.dataset.wmax;
+  if(!kid) return;
+  const r = await jpost(`/api/keywords/${kid}/weight`, {max: e.target.value});
+  e.target.value = r.max;
+  for(const k of [...state.keywords, ...state.dossiers.flatMap(d => d.keywords)]) if(k.id === +kid) k.weight_max = r.max;
+  toast(`Maximum : ${r.max}`);
 });
 document.addEventListener("input", e => {
   const t = e.target;

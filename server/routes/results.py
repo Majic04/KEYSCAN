@@ -6,7 +6,7 @@ from datetime import datetime
 from flask import Blueprint, abort, jsonify, request, send_file
 
 from ..database import connect
-from ..profiles import current_owner, require_own_dossier, team, thresholds
+from ..profiles import current_owner, require_own_dossier, team
 from ..results import all_results
 
 routes = Blueprint("results", __name__)
@@ -39,7 +39,7 @@ def export_csv():
         une ligne par document, trois colonnes par mot-clé :
         « robotique »            combien de fois le mot a été lu dans ce document (en tout) ;
         « robotique (tableau) »  dont combien de fois dans un tableau ;
-        « robotique (pondéré) »  min(poids du mot × fréquence, maximum) : le maximum est réglé dans Réglages ;
+        « robotique (pondéré) »  min(poids du mot × fréquence, maximum du mot) ;
         et « Score pondéré » : la somme des colonnes « (pondéré) » du document.
     Exemple avec un maximum de 10 et « date » de poids 2 lu 5 fois : date (pondéré) = min(2 × 5, 10) = 10.
     Les lignes sont rangées par profil, puis par dossier, puis par document :
@@ -74,8 +74,8 @@ def export_csv():
                     + [name for key in keys for name in (columns[key], f"{columns[key]} (tableau)", f"{columns[key]} (pondéré)")])
     for dossier in dossiers:                      # déjà dans l'ordre des profils
         counts = _count_per_document(dossier)
-        weights = {keyword["term"].lower(): keyword.get("weight") or 1 for keyword in dossier["keywords"]}
-        maximum = thresholds(dossier["owner"])["weight_max"]
+        # chaque mot-clé du dossier : (poids, maximum)
+        weights = {keyword["term"].lower(): (keyword.get("weight") or 1, keyword.get("weight_max") or 10) for keyword in dossier["keywords"]}
         for document in sorted(dossier["documents"], key=lambda document: document["filename"].lower()):
             state = _state(document)
             read = state == "Lu"
@@ -83,7 +83,8 @@ def export_csv():
             for key in keys:
                 if read and key in weights:
                     total, table = counts.get((document["id"], key), (0, 0))
-                    weighted = min(weights[key] * total, maximum)          # le mot ne peut pas dépasser le maximum
+                    weight, maximum = weights[key]
+                    weighted = min(weight * total, maximum)                # le mot ne peut pas dépasser son maximum
                     cells += [total, table, weighted]
                     score += weighted
                 else:

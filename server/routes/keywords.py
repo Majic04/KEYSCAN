@@ -20,7 +20,7 @@ def _which_list(dossier) -> int:
 def list_keywords():
     dossier_id = _which_list(request.args.get("dossier"))
     with connect() as db:
-        rows = db.execute("SELECT id, dossier_id, term, weight, created_by, created_at FROM keywords "
+        rows = db.execute("SELECT id, dossier_id, term, weight, weight_max, created_by, created_at FROM keywords "
                           "WHERE owner=? AND dossier_id=? ORDER BY lower(term)", (current_owner(), dossier_id))
         return jsonify([dict(row) for row in rows])
 
@@ -56,11 +56,19 @@ def copy_keywords():
 
 @routes.post("/api/keywords/<int:keyword_id>/weight")
 def change_weight(keyword_id):
-    """{"weight": 3} : le poids d'un mot-clé (de 1 à 100), dans la liste par défaut ou dans un dossier."""
-    weight = clamp_weight(request.get_json(force=True).get("weight"))
+    """
+    {"weight": 3} : le poids d'un mot-clé (de 1 à 100) ; {"max": 12} : son maximum (de 1 à 10 000).
+    Dans la liste par défaut ou dans un dossier. Retourne les deux valeurs enregistrées.
+    """
+    body = request.get_json(force=True)
     with connect() as db:
-        db.execute("UPDATE keywords SET weight=? WHERE id=? AND owner=?", (weight, keyword_id, current_owner()))
-    return jsonify({"weight": weight})
+        if "weight" in body:
+            db.execute("UPDATE keywords SET weight=? WHERE id=? AND owner=?", (clamp_weight(body["weight"]), keyword_id, current_owner()))
+        if "max" in body:
+            db.execute("UPDATE keywords SET weight_max=? WHERE id=? AND owner=?",
+                       (clamp_weight(body["max"], 10000), keyword_id, current_owner()))
+        row = db.execute("SELECT weight, weight_max FROM keywords WHERE id=? AND owner=?", (keyword_id, current_owner())).fetchone()
+    return jsonify({"weight": row["weight"], "max": row["weight_max"]} if row else {})
 
 
 @routes.delete("/api/keywords/<int:keyword_id>")

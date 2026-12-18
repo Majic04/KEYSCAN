@@ -91,7 +91,7 @@ function kwList(d){
     <button class="kw ${HL[c.decision]}${c.in_tables ? " has-table" : ""}" data-kw="${k.id}" data-dossier="${d.id}">
       <span class="term"><span class="hl ${HL[c.decision]}" style="--n:${n++}">${esc(k.term)}</span></span>
       <span class="score">${Math.round(c.score)}<small> %</small></span>
-      <span class="where">${(k.weight || 1) > 1 ? `<b class="wtag">×${k.weight}</b> ` : ""}${esc(where(c)) || plural(c.count, "occurrence")}${c.in_tables && !tablesOnly ? ` · ${c.in_tables} dans un tableau` : ""}</span></button>`).join("")}</div>`;
+      <span class="where">${(k.weight || 1) > 1 || (k.weight_max || 10) !== 10 ? `<b class="wtag">×${k.weight || 1} · max ${k.weight_max || 10}</b> ` : ""}${esc(where(c)) || plural(c.count, "occurrence")}${c.in_tables && !tablesOnly ? ` · ${c.in_tables} dans un tableau` : ""}</span></button>`).join("")}</div>`;
   const by = dec => cells.filter(x => x.c.decision === dec);
   const title = (dec, label, L, hint) => `<h2 class="sec ${HL[dec] || "no"}">${label}<small>${L.length}${hint ? ` · ${hint}` : ""}</small></h2>`;
   const words = (L, cls) => `<div class="absents">${L.map(({k}) => `<button data-kw="${k.id}" data-dossier="${d.id}"><span class="${cls}">${esc(k.term)}</span></button>`).join("")}</div>`;
@@ -182,12 +182,14 @@ PAGES["mots-cles"] = () => {
     <p class="hint">${WEIGHT_TIP}</p>
     ${others.map(o => `<p class="note"><button class="textlink" data-action="copy-kw" data-from="${esc(o)}">Reprendre les ${kwN(counts[o])} de ${esc(o)}</button></p>`).join("")}</div>`;
 };
-/* un mot-clé : son nom, son poids (− ×1 +) et la croix pour le retirer */
+/* un mot-clé : son nom, son poids (− ×1 +), son maximum, et la croix pour le retirer */
 const tagHtml = (k, isNew, attr) => `<span class="term-tag${isNew ? " new" : ""}" data-id="${k.id}">${esc(k.term)}
   <span class="wt${(k.weight || 1) > 1 ? " up" : ""}" title="Poids : son importance dans le score pondéré de l'export">
     <button data-wt="-1" data-kid="${k.id}" aria-label="Baisser le poids de ${esc(k.term)}">−</button><b>×${k.weight || 1}</b><button data-wt="1" data-kid="${k.id}" aria-label="Augmenter le poids de ${esc(k.term)}">+</button></span>
+  <label class="wmax" title="Maximum : le score pondéré de ce mot ne dépasse jamais cette valeur">max
+    <input type="number" min="1" max="10000" step="1" value="${k.weight_max || 10}" data-wmax="${k.id}" aria-label="Maximum de ${esc(k.term)}"></label>
   <button class="icon del" data-${attr}="${k.id}" aria-label="Retirer ${esc(k.term)}">${ic("x")}</button></span>`;
-const WEIGHT_TIP = "Poids : 1 par défaut, + et − pour le changer, ou tapez « robotique*3 ».";
+const WEIGHT_TIP = "Poids et maximum : 1 et 10 par défaut. Dans l'export, un mot compte min(poids × nombre de fois lu, max). À la saisie, « robotique*3 » donne le poids 3, « robotique*3/12 » aussi le max 12.";
 
 /* ---------------------------------------------------------------- réglages */
 PAGES.reglages = () => {
@@ -209,10 +211,7 @@ PAGES.reglages = () => {
           <button data-action="absence-prudent" aria-pressed="${prudent}">Prudent</button></div>
         <p class="hint">${prudent ? "« Absence incertaine » dès qu'un document est difficile à lire : scan de mauvaise qualité, mot très court lu sur une image."
           : "Un mot non trouvé est déclaré absent. Seul un document impossible à ouvrir le laisse « Absence incertaine »."}</p></div></div>
-      <div class="set"><div><h2>Score pondéré</h2><p class="hint">Dans l'export CSV, chaque mot-clé compte poids × nombre de fois lu, sans dépasser ce maximum.</p></div><div>
-        <label class="flabel" for="sWeightMax" style="margin-top:0">Maximum par mot-clé et par document</label>
-        <input class="field" type="number" id="sWeightMax" min="1" max="10000" step="1" value="${s.weight_max || 10}" style="width:120px">
-        <p class="hint">Exemple : avec un maximum de 10, un mot de poids 2 lu 5 fois compte min(2 × 5, 10) = 10, le maximum est atteint.</p></div></div>
+
       <div class="set"><div><h2>Équipe</h2><p class="hint">Chaque personne a ses dossiers, ses mots-clés et son code.</p></div><div class="people">
         ${ops.map(o => `<div class="person"><span class="ini" style="${profStyle(o)}">${esc(initials(o))}</span><div>${esc(o)}<small>${plural((state.owners || {})[o] || 0, "dossier")}</small></div>
           ${ops.length > 1 ? `<button class="icon del" data-del-op="${esc(o)}" aria-label="Retirer ${esc(o)} de l'équipe">${ic("x")}</button>` : ""}</div>`).join("")}
