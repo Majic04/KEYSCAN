@@ -2,7 +2,7 @@
 from flask import Blueprint, jsonify, request
 
 from ..database import connect
-from ..keywords import DEFAULT_LIST, add_terms, copy_list, parse_terms
+from ..keywords import DEFAULT_LIST, add_terms, clamp_weight, copy_list, parse_terms
 from ..profiles import check_member, current_owner, require_own_dossier
 
 routes = Blueprint("keywords", __name__)
@@ -20,7 +20,7 @@ def _which_list(dossier) -> int:
 def list_keywords():
     dossier_id = _which_list(request.args.get("dossier"))
     with connect() as db:
-        rows = db.execute("SELECT id, dossier_id, term, created_by, created_at FROM keywords "
+        rows = db.execute("SELECT id, dossier_id, term, weight, created_by, created_at FROM keywords "
                           "WHERE owner=? AND dossier_id=? ORDER BY lower(term)", (current_owner(), dossier_id))
         return jsonify([dict(row) for row in rows])
 
@@ -52,6 +52,15 @@ def copy_keywords():
         else:
             added = copy_list(db, me, check_member(body.get("from")), DEFAULT_LIST, DEFAULT_LIST)
     return jsonify({"added": added})
+
+
+@routes.post("/api/keywords/<int:keyword_id>/weight")
+def change_weight(keyword_id):
+    """{"weight": 3} : le poids d'un mot-clé (de 1 à 100), dans la liste par défaut ou dans un dossier."""
+    weight = clamp_weight(request.get_json(force=True).get("weight"))
+    with connect() as db:
+        db.execute("UPDATE keywords SET weight=? WHERE id=? AND owner=?", (weight, keyword_id, current_owner()))
+    return jsonify({"weight": weight})
 
 
 @routes.delete("/api/keywords/<int:keyword_id>")

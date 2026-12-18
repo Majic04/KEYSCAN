@@ -1,4 +1,14 @@
-## Nouveautés de la version 1.21
+## Nouveautés de la version 1.22
+
+- **Poids des mots-clés** : chaque mot-clé a un poids, **1 par défaut**, qui dit son importance.
+  - On l'augmente avec **− ×1 +** à côté du mot, dans la liste par défaut comme dans les mots-clés d'un dossier.
+  - On peut aussi le donner à la saisie : « robotique*3 » ajoute « robotique » avec le poids 3, et change le poids d'un mot déjà présent.
+  - Le poids est recopié avec la liste par défaut dans les nouveaux dossiers. Un mot de poids supérieur à 1 porte un badge « ×3 » sur sa tuile.
+- **Maximum par mot-clé** dans Réglages → Score pondéré (10 par défaut, propre à chaque profil). Un mot-clé compte **min(poids × nombre de fois lu, maximum)** : avec un maximum de 10, un mot de poids 2 lu 5 fois atteint le maximum.
+- **Export CSV** : pour chaque mot-clé, une nouvelle colonne « mot (pondéré) » donne son score dans le document. Une colonne « Score pondéré » (après « État ») fait la somme pour le document.
+- Les décisions (Présent, À vérifier…) ne changent pas, et les documents ne sont pas relus.
+
+## Version 1.21
 
 - **Filtre « Seulement dans les tableaux »** dans un dossier : un interrupteur au-dessus des mots-clés. Quand il est activé, seuls les mots lus dans un tableau comptent. Un mot lu uniquement en bas de page passe dans « Absents ».
   - Dans la preuve d'un mot-clé, seules les occurrences dans un tableau sont montrées, avec le nombre d'occurrences hors tableau masquées.

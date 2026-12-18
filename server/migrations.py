@@ -6,6 +6,7 @@ Chaque étape ne fait quelque chose que si la base en a besoin ; on peut donc l'
   1.0  mots-clés communs à tous les profs → une liste par prof
   1.1  une liste par prof → une liste par dossier (+ la liste par défaut de chaque prof)
   1.0  seuils communs → des seuils par prof
+  1.22 poids de chaque mot-clé (1 par défaut)
 Et à chaque démarrage : empreinte des fichiers qui n'en ont pas, profil créé pour chaque membre de l'équipe,
 responsable donné aux dossiers qui n'en ont pas.
 """
@@ -19,6 +20,7 @@ from .database import file_fingerprint
 
 DEFAULT_TEAM = ["Franck Plestan", "Mohamed Hamida"]
 DEFAULT_THRESHOLDS = {"present_thr": 85, "review_thr": 50, "min_quality": 70}
+DEFAULT_WEIGHT_MAX = 10       # plafond du score pondéré d'un mot-clé dans un document (min(poids × fréquence, max))
 
 
 def _columns(db, table: str) -> list[str]:
@@ -39,6 +41,8 @@ def upgrade(db):
     team = _settings(db).get("operators", DEFAULT_TEAM)
     _keywords_per_profile(db, team)
     _keywords_per_dossier(db)
+    if "weight" not in _columns(db, "keywords"):
+        db.execute("ALTER TABLE keywords ADD COLUMN weight INTEGER NOT NULL DEFAULT 1")
     _thresholds_per_profile(db, team)
     _fingerprints(db)
     _owner_for_every_dossier(db, team)

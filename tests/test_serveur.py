@@ -174,11 +174,31 @@ for d in franck.get("/api/results").get_json()["dossiers"] + mohamed.get("/api/r
     for document in d["documents"]:
         if document["filename"] in ("cv.pdf", "projet.pdf") and d["name"] in ("Dupont", "Zola Ines"):
             _read_one(document["id"])                    # lecture faite ici, sans attendre les ouvriers
+# poids des mots-clés : 1 par défaut, « mot*3 » à la saisie, + / − ensuite ; un maximum commun (Réglages)
+dupont_kw = {k["term"]: k for k in franck.get(f"/api/keywords?dossier={ids[0]}").get_json()}
+check("poids : 1 par défaut", dupont_kw["robotique"]["weight"] == 1, str(dupont_kw["robotique"]))
+franck.post(f"/api/keywords/{dupont_kw['robotique']['id']}/weight", json={"weight": 2})
+franck.post("/api/keywords", json={"terms": "Kalman*3, Simulink × 4", "dossier": ids[0]})
+dupont_kw = {k["term"]: k for k in franck.get(f"/api/keywords?dossier={ids[0]}").get_json()}
+check("poids : changé avec + / −", dupont_kw["robotique"]["weight"] == 2, str(dupont_kw["robotique"]))
+check("poids : « mot*3 » à la saisie, aussi pour un mot déjà présent", dupont_kw["Kalman"]["weight"] == 3
+      and dupont_kw["Simulink"]["weight"] == 4 and "Kalman*3" not in dupont_kw, str(sorted(dupont_kw)))
+check("poids : limité de 1 à 100", franck.post(f"/api/keywords/{dupont_kw['Simulink']['id']}/weight", json={"weight": 0}).get_json()["weight"] == 1
+      and franck.post(f"/api/keywords/{dupont_kw['Simulink']['id']}/weight", json={"weight": 500}).get_json()["weight"] == 100)
+from server.keywords import term_and_weight  # noqa: E402
+check("poids : lecture de « mot*3 »", [term_and_weight(t) for t in ("C++", "C++*2", "Bac+5 * 3", "*3")] ==
+      [("C++", 1), ("C++", 2), ("Bac+5", 3), ("*3", 1)])
+check("maximum du score pondéré : 10 par défaut", franck.get("/api/settings").get_json()["weight_max"] == 10)
+franck.post("/api/settings", json={"weight_max": 5})
+check("maximum du score pondéré : réglable", franck.get("/api/settings").get_json()["weight_max"] == 5)
+
 lines = list(csv.reader(io.StringIO(franck.get("/export.csv").data.decode("utf-8-sig")), delimiter=";"))
 head, rows = lines[0], lines[1:]
-check("export : colonnes Profil, Dossier, Document, État puis les mots-clés", head[:4] == ["Profil", "Dossier", "Document", "État"]
-      and sorted(head[4:], key=str.lower) == head[4:] and "robotique" in head and "Matlab" in head, str(head))
-check("export : après chaque mot-clé, sa colonne « (tableau) »", all(head[i + 1] == f"{head[i]} (tableau)" for i in range(4, len(head), 2)), str(head))
+check("export : colonnes Profil, Dossier, Document, État, Score pondéré puis les mots-clés",
+      head[:5] == ["Profil", "Dossier", "Document", "État", "Score pondéré"]
+      and sorted(head[5::3], key=str.lower) == head[5::3] and "robotique" in head and "Matlab" in head, str(head))
+check("export : après chaque mot-clé, ses colonnes « (tableau) » et « (pondéré) »",
+      all(head[i + 1] == f"{head[i]} (tableau)" and head[i + 2] == f"{head[i]} (pondéré)" for i in range(5, len(head), 3)), str(head))
 check("export : une ligne par document", len(rows) == sum(len(d["documents"]) for who in (franck, mohamed)
                                                        for d in who.get("/api/results").get_json()["dossiers"]), str(len(rows)))
 check("export : rangé par profil puis par dossier", [r[0] for r in rows] == sorted((r[0] for r in rows), key=["Franck Plestan", "Mohamed Hamida"].index)
@@ -187,12 +207,18 @@ col = {name: i for i, name in enumerate(head)}
 projet = next(r for r in rows if r[2] == "projet.pdf")
 check("export : fréquence d'un mot dans un document", projet[col["robotique"]] == "3" and projet[col["Kalman"]] == "1", str(projet))
 check("export : dont 0 fois dans un tableau (pas de tableau dans ce document)", projet[col["robotique (tableau)"]] == "0", str(projet))
-check("export : case vide si le mot n'est pas recherché dans ce dossier", projet[col["Matlab"]] == "" and projet[col["Matlab (tableau)"]] == "", str(projet))
+check("export : case vide si le mot n'est pas recherché dans ce dossier", projet[col["Matlab"]] == "" and projet[col["Matlab (tableau)"]] == ""
+      and projet[col["Matlab (pondéré)"]] == "", str(projet))
+check("export : pondéré = min(poids × fréquence, maximum)", projet[col["robotique (pondéré)"]] == "5"      # min(2 × 3, 5)
+      and projet[col["Kalman (pondéré)"]] == "3" and projet[col["Python (pondéré)"]] == "1", str(projet))   # 3 × 1 ; 1 × 1
+check("export : score pondéré = somme des colonnes pondérées",
+      int(projet[col["Score pondéré"]]) == sum(int(projet[i]) for i in range(7, len(head), 3) if projet[i] != ""), str(projet))
 from server.routes.results import _count_per_document  # noqa: E402
 fake = {"cells": {1: {"term": "Date", "occurrences": [{"doc_id": 7, "table": t} for t in (True, False, False)]}}}
 check("export : fréquence totale et fréquence dans un tableau", _count_per_document(fake) == {(7, "date"): (3, 1)}, str(_count_per_document(fake)))
 zola_row = rows[-1]
 check("export : dossier d'un autre profil", zola_row[col["robotique"]] == "3" and zola_row[col["Matlab"]] == "0" and zola_row[col["Kalman"]] == "", str(zola_row))
+check("export : poids et maximum propres à chaque profil", zola_row[col["robotique (pondéré)"]] == "3", str(zola_row))   # 1 × 3, max 10
 waiting_row = next(r for r in rows if r[2] == "b.pdf")
 check("export : document pas encore lu, cases vides", waiting_row[3] == "En attente" and set(waiting_row[4:]) == {""}, str(waiting_row))
 lines = list(csv.reader(io.StringIO(franck.get(f"/export.csv?ids={ids[1]}").data.decode("utf-8-sig")), delimiter=";"))

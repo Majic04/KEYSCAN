@@ -301,6 +301,15 @@ a.btn{text-decoration:none}
 .term-tag .icon{width:30px;height:30px;border-radius:50%}
 .term-tag .i{width:14px;height:14px}
 .term-tag.new{animation:pop .35s var(--spring) both}
+/* poids d'un mot-clé : − ×1 + */
+.wt{display:inline-flex;align-items:center;margin-left:6px;border-radius:999px;background:var(--well);font-size:12px;color:var(--ink-3);transition:background .2s,color .2s}
+.wt button{width:22px;height:22px;border-radius:50%;color:var(--ink-3);font-size:14px;line-height:1;transition:background .15s,color .15s,transform .1s}
+.wt button:hover{color:var(--ink);background:var(--card-2)}
+.wt button:active{transform:scale(.85)}
+.wt b{min-width:24px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+.wt.up{background:var(--violet-soft);color:#c9b8ff}
+.wt.up b{animation:seg .3s var(--spring)}
+.wtag{padding:1px 7px;border-radius:999px;background:var(--violet-soft);color:#c9b8ff;font-weight:600;font-size:11px}
 .term-tag.leaving{opacity:0;transform:scale(.8);transition:opacity .18s,transform .18s}
 .count{color:var(--ink-3);font-size:13px;margin-top:16px}
 .settings{margin-top:20px;padding:6px 28px;border-radius:var(--r);background:var(--card);box-shadow:var(--shadow)}

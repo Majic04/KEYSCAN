@@ -34,7 +34,7 @@ def all_results(owner: str, dossier_ids: list[int] | None = None) -> dict:
     with connect() as db:
         dossiers = _load_dossiers(db, owner, dossier_ids)
         default_keywords = [dict(row) for row in db.execute(
-            "SELECT id, owner, term, created_by FROM keywords WHERE dossier_id=0 ORDER BY lower(term)")]
+            "SELECT id, owner, term, weight, created_by FROM keywords WHERE dossier_id=0 ORDER BY lower(term)")]
         dossiers_per_owner = {row["owner"]: row["n"] for row in db.execute("SELECT owner, COUNT(*) AS n FROM dossiers GROUP BY owner")}
 
     keyword_counts: dict[str, int] = {}
@@ -62,7 +62,7 @@ def _load_dossiers(db, owner: str, dossier_ids: list[int] | None) -> list[dict]:
             "SELECT id, filename, status, error, pages, quality, uploaded_by, uploaded_at, analysed_at, "
             "progress_done, progress_total, started_at, sha256 FROM documents WHERE dossier_id=? ORDER BY id", (dossier["id"],))]
         dossier["keywords"] = [dict(row) for row in db.execute(
-            "SELECT id, term, created_by FROM keywords WHERE dossier_id=? ORDER BY lower(term)", (dossier["id"],))]
+            "SELECT id, term, weight, created_by FROM keywords WHERE dossier_id=? ORDER BY lower(term)", (dossier["id"],))]
     return dossiers
 
 

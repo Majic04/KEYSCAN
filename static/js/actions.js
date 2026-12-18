@@ -103,8 +103,8 @@ async function saveOps(ops, pin){
 let saveT = null, pending = null;
 function saveSettings(patch){
   Object.assign(state.settings, patch);
-  const {present_thr, review_thr, min_quality, absence} = state.settings;
-  pending = {owner: currentOp, present_thr, review_thr, min_quality, absence};   // le profil est fixé au moment du réglage
+  const {present_thr, review_thr, min_quality, absence, weight_max} = state.settings;
+  pending = {owner: currentOp, present_thr, review_thr, min_quality, absence, weight_max};   // le profil est fixé au moment du réglage
   clearTimeout(saveT); saveT = setTimeout(flushSettings, 450);
 }
 async function flushSettings(){
@@ -116,7 +116,7 @@ async function flushSettings(){
   load(false);                                     // les décisions des dossiers suivent les nouveaux seuils
 }
 
-const SEL = "[data-go],[data-action],[data-kw],[data-del-kw],[data-del-doc],[data-re-doc],[data-drop],[data-del-op],[data-close],[data-switch],[data-kwsrc],[data-del-dkw],[data-wide],[data-pv-doc],[data-pv-page],[data-imode]";
+const SEL = "[data-go],[data-action],[data-kw],[data-del-kw],[data-del-doc],[data-re-doc],[data-drop],[data-del-op],[data-close],[data-switch],[data-kwsrc],[data-del-dkw],[data-wide],[data-pv-doc],[data-pv-page],[data-imode],[data-wt]";
 document.addEventListener("click", async e => {
   const t = clickTarget(e, SEL);
   if(!e.target.closest("#menu") && !e.target.closest("[data-action=menu],[data-action=who],[data-col]")) closeMenu();
@@ -156,6 +156,13 @@ document.addEventListener("click", async e => {
     if(ds.drop === "new") return pickFiles(f => { newFiles.push(...f); showNewFiles(); });
     if(ds.drop === "import") return $("#importHint") ? pickFolder(setImportFiles) : openImport();
     return pickFiles(f => uploadTo(+ds.drop, f));
+  }
+  if(ds.wt){                                          // poids d'un mot-clé : affiché tout de suite, puis enregistré
+    const b = t.parentElement.querySelector("b"), weight = Math.max(1, Math.min(100, parseInt(b.textContent.slice(1)) + +ds.wt));
+    b.textContent = "×" + weight; t.parentElement.classList.toggle("up", weight > 1);
+    const r = await jpost(`/api/keywords/${ds.kid}/weight`, {weight});
+    for(const k of [...state.keywords, ...state.dossiers.flatMap(d => d.keywords)]) if(k.id === +ds.kid) k.weight = r.weight;
+    return;
   }
   if(ds.delKw || ds.delDkw){
     const c = t.closest(".term-tag"); c.classList.add("leaving");
@@ -254,6 +261,12 @@ document.addEventListener("submit", async e => {
     await uploadTo(r.id, files, "Dossier créé");
     go(`#/dossier/${r.id}`);
   }
+});
+/* maximum du score pondéré (Réglages) : enregistré quand on quitte le champ ou qu'on change la valeur */
+document.addEventListener("change", e => {
+  if(e.target.id !== "sWeightMax") return;
+  const v = Math.max(1, Math.min(10000, parseInt(e.target.value) || 10));
+  e.target.value = v; saveSettings({weight_max: v});
 });
 document.addEventListener("input", e => {
   const t = e.target;

@@ -6,7 +6,7 @@ from datetime import datetime
 from flask import Blueprint, abort, jsonify, request, send_file
 
 from ..database import connect
-from ..profiles import current_owner, require_own_dossier, team
+from ..profiles import current_owner, require_own_dossier, team, thresholds
 from ..results import all_results
 
 routes = Blueprint("results", __name__)
@@ -36,14 +36,16 @@ def cell_detail(dossier_id, keyword_id):
 def export_csv():
     """
     Le tableau des fréquences, pour Excel (séparateur « ; » du français) :
-        une ligne par document, deux colonnes par mot-clé :
+        une ligne par document, trois colonnes par mot-clé :
         « robotique »            combien de fois le mot a été lu dans ce document (en tout) ;
-        « robotique (tableau) »  dont combien de fois dans un tableau.
+        « robotique (tableau) »  dont combien de fois dans un tableau ;
+        « robotique (pondéré) »  min(poids du mot × fréquence, maximum) : le maximum est réglé dans Réglages ;
+        et « Score pondéré » : la somme des colonnes « (pondéré) » du document.
+    Exemple avec un maximum de 10 et « date » de poids 2 lu 5 fois : date (pondéré) = min(2 × 5, 10) = 10.
     Les lignes sont rangées par profil, puis par dossier, puis par document :
-        Profil          Dossier        Document     État   date  date (tableau)  Python  Python (tableau) ...
-        Franck Plestan  Dupont Alice   releve.pdf   Lu     3     1               0       0
-        Franck Plestan  Dupont Alice   cv.pdf       Lu     1     0               2       0
-        Franck Plestan  Martin Paul    cv.pdf       Lu     1     0
+        Profil          Dossier       Document    État  Score pondéré  date  date (tableau)  date (pondéré) ...
+        Franck Plestan  Dupont Alice  releve.pdf  Lu    6              3     1               6
+        Franck Plestan  Martin Paul   cv.pdf      Lu    2              1     0               2
     Case vide : le mot n'est pas recherché dans ce dossier, ou le document n'a pas été lu.
     ?ids=1,2,3 : seulement ces dossiers du profil ouvert ; sinon les dossiers de toute l'équipe.
     """
@@ -68,18 +70,25 @@ def export_csv():
 
     buffer = io.StringIO()
     writer = csv.writer(buffer, delimiter=";")
-    writer.writerow(["Profil", "Dossier", "Document", "État"]
-                    + [name for key in keys for name in (columns[key], f"{columns[key]} (tableau)")])
+    writer.writerow(["Profil", "Dossier", "Document", "État", "Score pondéré"]
+                    + [name for key in keys for name in (columns[key], f"{columns[key]} (tableau)", f"{columns[key]} (pondéré)")])
     for dossier in dossiers:                      # déjà dans l'ordre des profils
         counts = _count_per_document(dossier)
-        searched = {keyword["term"].lower() for keyword in dossier["keywords"]}
+        weights = {keyword["term"].lower(): keyword.get("weight") or 1 for keyword in dossier["keywords"]}
+        maximum = thresholds(dossier["owner"])["weight_max"]
         for document in sorted(dossier["documents"], key=lambda document: document["filename"].lower()):
             state = _state(document)
             read = state == "Lu"
-            row = [dossier["owner"], dossier["name"], document["filename"], state]
+            cells, score = [], 0
             for key in keys:
-                row += counts.get((document["id"], key), (0, 0)) if read and key in searched else ("", "")
-            writer.writerow(row)
+                if read and key in weights:
+                    total, table = counts.get((document["id"], key), (0, 0))
+                    weighted = min(weights[key] * total, maximum)          # le mot ne peut pas dépasser le maximum
+                    cells += [total, table, weighted]
+                    score += weighted
+                else:
+                    cells += ["", "", ""]
+            writer.writerow([dossier["owner"], dossier["name"], document["filename"], state, score if read else ""] + cells)
     data = ("\ufeff" + buffer.getvalue()).encode("utf-8")          # le « BOM » : Excel reconnaît l'UTF-8 (accents)
     return send_file(io.BytesIO(data), mimetype="text/csv", as_attachment=True,
                      download_name=f"keyscan_frequences_{datetime.now():%Y%m%d_%H%M}.csv")
